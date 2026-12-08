@@ -521,7 +521,7 @@ const LEVELS=[[0,'Econ Rookie'],[150,'Supply Sidekick'],[400,'Demand Dynamo'],[8
 function levelOf(xp){ let i=0; LEVELS.forEach((l,k)=>{ if(xp>=l[0]) i=k; }); const next=LEVELS[i+1]; return {n:i+1,name:LEVELS[i][1],from:LEVELS[i][0],to:next?next[0]:null,next:next?next[1]:null}; }
 const BADGES=[
   ['entry','🚪','Market Entry','Get your first question right'],
-  ['ocq','👑','Opportunity Cost Queen','Finish every Unit 1 topic in Micro or Macro'],
+  ['ocq','👑','Opportunity Cost Queen','Finish every Unit 1 topic in a course'],
   ['goblin','👺','Graph Goblin','Finish a Graph Speedrun'],
   ['sweat','⏱️','Speedrun Sweat','Finish a Graph Speedrun in under 2 minutes'],
   ['streak5','🔥','Streak Starter','Get 5 right in a row'],
@@ -754,7 +754,7 @@ function runEscape(app,a){
 function speedPage(app,cid){
   const c=DATA.courses.find(x=>x.id===cid); if(!c) return home(app);
   const best=(G.speedBest=G.speedBest||{})[cid];
-  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a><a class="btn ghost sm" href="#/speed/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} Speedrun</a></div>`));
+  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a>${onSite(cid==='micro'?'macro':'micro')?`<a class="btn ghost sm" href="#/speed/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} Speedrun</a>`:''}</div>`));
   const box=h(`<div style="margin-top:14px"></div>`); app.append(box);
   box.innerHTML=`<div class="speed-hero"><div class="smack-title">📈 Graph Speedrun</div><p>${c.speed.length} graphs. Tap a label, then tap where it goes. Some rounds ask you to shift a curve with the arrows. Every wrong check adds 5 seconds.</p>${best?`<p><b>Your best: ${(best/1000).toFixed(1)} s</b></p>`:''}<button class="btn gold" type="button">🏁 Start the clock</button></div>`;
   box.querySelector('button').onclick=()=>run();
@@ -846,7 +846,7 @@ function lev(a,b){ const m=a.length,n=b.length; const d=Array.from({length:m+1},
 function vMatch(input,v){ const x=vNorm(input); if(!x) return false; return [v.t].concat(v.a||[]).some(t=>{ const y=vNorm(t); return x===y||(y.length>5&&lev(x,y)<=1)||(y.length>10&&lev(x,y)<=2); }); }
 function vocabHome(app,cid){
   const c=DATA.courses.find(x=>x.id===cid); if(!c) return home(app);
-  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a><a class="btn ghost sm" href="#/vocab/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} vocab</a></div>`));
+  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a>${onSite(cid==='micro'?'macro':'micro')?`<a class="btn ghost sm" href="#/vocab/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} vocab</a>`:''}</div>`));
   const all=vTerms(c); const now=Date.now(); const st=all.map(v=>vState(cid,v.k)); const due=st.filter(s=>s.seen&&s.due<=now&&s.b<5).length+st.filter(s=>s.seen&&s.b===5&&s.due<=now).length; const mastered=st.filter(s=>s.b>=5).length;
   app.append(h(`<div class="vocab-hero"><div class="smack-title">📚 Vocab & Key Concepts</div><p>${all.length} key terms and concepts from every unit. Graded repetition: every term climbs 5 levels, from picking the definition to typing it from a real-life example. Get it right and it gets harder. Miss it and it drops back a level and comes back sooner.</p>
     <p><b>${mastered} of ${all.length} terms mastered</b>${due?` · ${due} ready for review`:''}</p><a class="btn gold" href="#/vocab/${cid}/all">▶ Study all units</a></div>`));
@@ -909,7 +909,7 @@ function weekSmack(cid){ const w=(S.weeklySmack||{})[cid]; if(!w||!w.units||!w.u
 function smackPage(app,cid,unitArg){
   const c=DATA.courses.find(x=>x.id===cid); if(!c) return home(app);
   const best=smackBest(); const key=u=>`${cid}-${u}`;
-  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a><a class="btn ghost sm" href="#/smack/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} Smackdown</a></div>`));
+  app.append(h(`<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#/course/${cid}">← ${cid==='micro'?'Micro':'Macro'} units</a>${onSite(cid==='micro'?'macro':'micro')?`<a class="btn ghost sm" href="#/smack/${cid==='micro'?'macro':'micro'}">Switch to ${cid==='micro'?'Macro':'Micro'} Smackdown</a>`:''}</div>`));
   const box=h(`<div class="smack ${cid}" style="margin-top:14px"></div>`); app.append(box);
   if(!unitArg) return setup();
   const WK=weekSmack(cid);
