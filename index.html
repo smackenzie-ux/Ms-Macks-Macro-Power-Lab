@@ -373,6 +373,7 @@ function index(){
     u.topics.forEach((t,i)=>{ const a={kind:'topic',id:`${c.id}-${t.id}`,course:c.id,unit:u,topic:t,idx:i,title:`${t.id} ${t.t}`,icon:'✏️'}; ACTS.push(a); });
     ACTS.push({kind:'review',id:`${c.id}-${u.n}-review`,course:c.id,unit:u,title:`Unit ${u.n} Review`,icon:'🧩'});
     ACTS.push({kind:'test',id:`${c.id}-${u.n}-test`,course:c.id,unit:u,title:`Unit ${u.n} Test`,icon:'🏁'});
+    if(u.redo) ACTS.push({kind:'redo',id:`${c.id}-${u.n}-redo`,course:c.id,unit:u,title:u.redo.title,icon:u.redo.icon||'🎬'});
     if(u.boss) ACTS.push({kind:'boss',id:`${c.id}-${u.n}-boss`,course:c.id,unit:u,title:`Boss Battle: ${u.boss.name}`,icon:u.boss.emoji});
     if(u.escape) ACTS.push({kind:'escape',id:`${c.id}-${u.n}-escape`,course:c.id,unit:u,title:`Escape Room: ${u.escape.title}`,icon:'🗝️'});
     (u.labs||[]).forEach(l=>ACTS.push({kind:'lab',id:`lab-${l.id}`,course:c.id,unit:u,lab:l,title:l.t,icon:l.icon||'🧪'}));
@@ -386,7 +387,7 @@ const saveProg=()=>{ LS.setItem(PKEY,JSON.stringify(PROG)); syncSoon(); };
 const done=id=>!!(PROG[id]&&PROG[id].done);
 const unitTopics=u=>ACTS.filter(a=>a.kind==='topic'&&a.unit===u);
 function lockReason(a){
-  if(TEACHER||S.allOpen) return null;
+  if(TEACHER||S.allOpen||a.kind==='redo') return null;
   if(a.kind==='topic'){ if(S.topicsInOrder&&a.idx>0){ const prev=unitTopics(a.unit)[a.idx-1]; if(!done(prev.id)) return `Finish ${prev.title} first`; } return null; }
   if((S.openAfterOne||[]).includes(a.kind)&&a.unit){ return unitTopics(a.unit).some(t=>done(t.id))?null:`Finish any one topic practice in Unit ${a.unit.n} to unlock`; }
   if(a.kind==='review'){ const left=unitTopics(a.unit).filter(t=>!done(t.id)); return left.length?`Finish all ${unitTopics(a.unit).length} topic practices to unlock (${left.length} to go)`:null; }
@@ -425,7 +426,7 @@ const SITE=()=>DATA.courses.length===1?DATA.courses[0].id:'micro';
 const onSite=c=>DATA.courses.some(x=>x.id===c);
 const MYUNI=()=>UNICORNS.filter(([c])=>onSite(c));
 const MYBADGES=()=>BADGES.filter(b=>!(['micro','macro'].includes(b[0])&&!onSite(b[0])));
-function courseStats(cid){ const as=ACTS.filter(a=>a.course===cid&&!['lab','boss','escape'].includes(a.kind)); const d=as.filter(a=>done(a.id)).length; return {d,n:as.length,pct:Math.round(100*d/as.length)}; }
+function courseStats(cid){ const as=ACTS.filter(a=>a.course===cid&&!['lab','boss','escape','redo'].includes(a.kind)); const d=as.filter(a=>done(a.id)).length; return {d,n:as.length,pct:Math.round(100*d/as.length)}; }
 function home(app){
   { const st=student(); if(st&&SHEET()&&!TEACHER){ const b=h(`<div class="row small" style="justify-content:flex-end;gap:8px;margin-bottom:8px">✅ Signed in as <b>${esc(st.name)}</b> · ${esc(st.cls)} · scores go to Ms. Mack’s gradebook <button class="btn ghost sm" type="button">Switch student</button></div>`); b.querySelector('button').onclick=switchStudent; app.append(b); } }
   app.append(h(`<div class="tipbox"><img src="avatar.svg" alt=""><div><b>Ms. Mack's tip:</b> ${S.allOpen?`Everything is open: pick any topic practice, review, test, Power Lab, boss battle or escape room. You need ${S.passPercent}% to finish a practice.`:(S.openAfterOne||[]).length?`Start with a topic practice. Finish any one practice in a unit (${S.passPercent}% or better) to open that unit’s Test, Escape Room and Power Lab. Finish every topic to unlock the Unit Review.`:`Start with a topic practice. Finish every topic in a unit to unlock the Unit Review, then pass the review to unlock the Unit Test and bonus labs. You need ${S.passPercent}% to finish a practice.`}</div></div>`));
@@ -446,7 +447,7 @@ function home(app){
   app.append(h(`<p class="small" style="margin-top:22px">Your progress is saved in this browser on this device. If you switch devices or clear your browser, it starts over. <button class="btn ghost sm" id="reset" type="button">Reset my progress</button></p>`));
   $('#reset').onclick=()=>{ if(confirm('Erase all your progress on this device?')){ PROG={}; saveProg(); LS.removeItem(GKEY); LS.removeItem(SMKEY); location.reload(); } };
 }
-function actRow(a,big){ const r=lockReason(a); const sub=r||({topic:'Topic practice',review:'Mixed practice across the whole unit',test:'Exam-style test on the whole unit',lab:a.lab&&a.lab.d||'Bonus lab',boss:'Beat the unit boss: right answers drain its health',escape:'Four locks, weird clues, one vault',final:'Exam-style questions from every unit'}[a.kind]);
+function actRow(a,big){ const r=lockReason(a); const sub=r||({topic:'Topic practice',review:'Mixed practice across the whole unit',test:'Exam-style test on the whole unit',lab:a.lab&&a.lab.d||'Bonus lab',boss:'Beat the unit boss: right answers drain its health',escape:'Four locks, weird clues, one vault',final:'Exam-style questions from every unit',redo:a.unit&&a.unit.redo?a.unit.redo.blurb:''}[a.kind]);
   return `<a class="act${big?' big':''}${r?' locked':''}" ${r?'aria-disabled="true"':`href="#/do/${a.id}"`}><span class="ic">${r?'🔒':a.icon}</span><span class="nm"><b>${esc(a.title)}</b><span>${esc(sub)}</span></span>${status(a)}</a>`; }
 function coursePage(app,cid){
   const c=DATA.courses.find(x=>x.id===cid); if(!c) return home(app);
@@ -463,7 +464,7 @@ function coursePage(app,cid){
     det.addEventListener('toggle',()=>{ if(det.open) SS.setItem('apecon-open-'+cid,u.n); });
     const b=det.querySelector('.body');
     b.append(h(`<div class="sub-h">Topic practice</div>`)); ts.forEach(t=>b.append(h(actRow(t))));
-    b.append(h(`<div class="sub-h">Whole unit</div>`)); ['review','test'].forEach(k=>b.append(h(actRow(BYID[`${cid}-${u.n}-${k}`],true))));
+    b.append(h(`<div class="sub-h">Whole unit</div>`)); ['review','test','redo'].forEach(k=>{ if(BYID[`${cid}-${u.n}-${k}`]) b.append(h(actRow(BYID[`${cid}-${u.n}-${k}`],true))); });
     const fun=ACTS.filter(a=>(a.kind==='boss'||a.kind==='escape')&&a.unit===u); if(fun.length){ b.append(h(`<div class="sub-h">Boss battle and escape room</div>`)); fun.forEach(l=>b.append(h(actRow(l)))); }
     const labs=ACTS.filter(a=>a.kind==='lab'&&a.unit===u); if(labs.length){ b.append(h(`<div class="sub-h">Bonus labs</div>`)); labs.forEach(l=>b.append(h(actRow(l)))); }
     w.append(det); }
@@ -1015,17 +1016,43 @@ function activity(app,a){
   if(a.kind==='lab') return runLab(app,a);
   if(a.kind==='boss') return runBoss(app,a);
   if(a.kind==='escape') return runEscape(app,a);
-  const tip=a.kind==='topic'?a.topic.tip:a.kind==='final'?'Pace yourself: on the real exam you get about 70 seconds per multiple-choice question. Draw a quick graph in the margin when a question describes a shift.':a.unit.tip;
+  const tip=a.kind==='topic'?a.topic.tip:a.kind==='redo'?a.unit.redo.tip:a.kind==='final'?'Pace yourself: on the real exam you get about 70 seconds per multiple-choice question. Draw a quick graph in the margin when a question describes a shift.':a.unit.tip;
   if(tip) app.append(h(`<div class="tipbox" style="margin:12px 0"><img src="avatar.svg" alt=""><div><b>Ms. Mack's tip:</b> ${tip}</div></div>`));
   const items=pickItems(a); const exam=(a.kind==='test'||a.kind==='final')&&!S.testSecondTry;
   const box=h(`<div class="card stack"></div>`); app.append(box);
   CUR_COURSE=a.course; runQuiz(box,a,items,exam);
+  if(a.kind==='redo'&&a.unit.redo.frq) runFrq(app,a);
+}
+/* ---- sequel-test FRQ: write, reveal the full-credit answer part by part, self-score, save ---- */
+function runFrq(app,a){
+  const F=a.unit.redo.frq, KEY='apecon-frq-'+a.id; let st={}; try{ st=JSON.parse(LS.getItem(KEY)||'{}'); }catch(e){}
+  st.txt=st.txt||{}; st.pts=st.pts||{}; st.shown=st.shown||{}; const save=()=>LS.setItem(KEY,JSON.stringify(st));
+  const total=F.parts.reduce((m,p)=>m+p.pts,0);
+  const card=h(`<div class="card stack frq" style="margin-top:18px"><h2>✍️ Part 2: Free response (${total} points)</h2><div class="tipbox"><img src="avatar.svg" alt=""><div><b>Ms. Mack's tip:</b> ${esc(F.note)}</div></div><p class="qtext" style="font-weight:700">${esc(F.intro)}</p></div>`);
+  app.append(card);
+  const score=h(`<div class="row" style="justify-content:space-between"><b class="frqscore"></b><button class="btn gold" type="button">Save my FRQ score</button></div>`);
+  const upd=()=>{ const got=F.parts.reduce((m,p)=>m+(st.pts[p.id]||0),0), n=F.parts.filter(p=>st.shown[p.id]).length; score.querySelector('.frqscore').textContent=`Self-score: ${got} of ${total} points · ${n} of ${F.parts.length} parts checked`; return got; };
+  F.parts.forEach(p=>{
+    const box=h(`<div class="stack" style="border-top:1px solid var(--line);padding-top:12px"><div><b>Part ${esc(p.id)}</b> <span class="small">(${p.pts} point${p.pts>1?'s':''})</span></div><div class="qtext">${esc(p.q)}</div><textarea rows="4" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)" aria-label="Your answer to part ${esc(p.id)}" placeholder="Type your answer (or write it on paper)"></textarea><div class="row"><button class="btn" type="button">Show full-credit answer</button></div><div class="fb ok" hidden></div></div>`);
+    const ta=box.querySelector('textarea'), btn=box.querySelector('.btn'), ans=box.querySelector('.fb');
+    ta.value=st.txt[p.id]||''; ta.oninput=()=>{ st.txt[p.id]=ta.value; save(); };
+    const show=()=>{ st.shown[p.id]=true; save(); btn.parentNode.hidden=true; ans.hidden=false;
+      ans.innerHTML=`<b class="t">Full-credit answer</b>${p.g?`<div>${graph(p.g)}</div>`:''}<div>${esc(p.a)}</div><div class="row" style="margin-top:8px"><span class="small">Points I earned:</span></div>`;
+      const r=ans.querySelector('.row'); for(let k=0;k<=p.pts;k++){ const b=h(`<button type="button" class="btn ${st.pts[p.id]===k?'gold':'ghost'} sm">${k}</button>`); b.onclick=()=>{ st.pts[p.id]=k; save(); r.querySelectorAll('button').forEach(x=>x.className='btn ghost sm'); b.className='btn gold sm'; SFX.play('tick'); upd(); }; r.append(b); } upd(); };
+    btn.onclick=show; if(st.shown[p.id]) show();
+    card.append(box); });
+  card.append(score); upd();
+  score.querySelector('button').onclick=()=>{ const got=upd(), pct=Math.round(100*got/total);
+    logResult({id:a.id+'-frq',title:a.title+' FRQ',kind:'frq',course:a.course,unit:a.unit.n,pct,points:got,total,missed:F.parts.filter(p=>(st.pts[p.id]||0)<p.pts).map(p=>'Part '+p.id).join('; '),minutes:''});
+    const L1=line(true); cheer(true,L1); SFX.play('ok',L1); if(got===total) party();
+    const n=score.querySelector('.small')||h('<div class="small" style="width:100%"></div>'); n.textContent=`Saved: ${got} of ${total}. Bring your graphs to Ms. Mack so she can check them.`; score.append(n); };
 }
 // Every section has its OWN question bank, so no question appears in more than one section.
 function bankFor(a){ const tag=(q,t)=>Object.assign({},norm(q),{src:t});
   if(a.kind==='topic') return a.topic.q.map(q=>Object.assign(tag(q,a.topic.id),{t:a.topic.id}));
   if(a.kind==='review') return (a.unit.review||[]).map(q=>tag(q,'Unit '+a.unit.n+' review'));
   if(a.kind==='test') return (a.unit.test||[]).map(q=>tag(q,'Unit '+a.unit.n+' test'));
+  if(a.kind==='redo') return (a.unit.redo.q||[]).map(q=>tag(q,a.unit.redo.title));
   if(a.kind==='final') return (DATA.courses.find(x=>x.id===a.course).final||[]).map(q=>tag(q,'Final'));
   return [];
 }
