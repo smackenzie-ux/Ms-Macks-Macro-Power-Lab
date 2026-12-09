@@ -1021,11 +1021,11 @@ function activity(app,a){
   const items=pickItems(a); const exam=(a.kind==='test'||a.kind==='final')&&!S.testSecondTry;
   const box=h(`<div class="card stack"></div>`); app.append(box);
   CUR_COURSE=a.course; runQuiz(box,a,items,exam);
-  if(a.kind==='redo'&&a.unit.redo.frq) runFrq(app,a);
+  const FQ=a.kind==='redo'?a.unit.redo.frq:a.kind==='test'?a.unit.testFrq:null; if(FQ) runFrq(app,a,FQ);
 }
 /* ---- sequel-test FRQ: write, reveal the full-credit answer part by part, self-score, save ---- */
-function runFrq(app,a){
-  const F=a.unit.redo.frq, KEY='apecon-frq-'+a.id; let st={}; try{ st=JSON.parse(LS.getItem(KEY)||'{}'); }catch(e){}
+function runFrq(app,a,F){
+  const KEY='apecon-frq-'+a.id; let st={}; try{ st=JSON.parse(LS.getItem(KEY)||'{}'); }catch(e){}
   st.txt=st.txt||{}; st.pts=st.pts||{}; st.shown=st.shown||{}; const save=()=>LS.setItem(KEY,JSON.stringify(st));
   const total=F.parts.reduce((m,p)=>m+p.pts,0);
   const card=h(`<div class="card stack frq" style="margin-top:18px"><h2>✍️ Part 2: Free response (${total} points)</h2><div class="tipbox"><img src="avatar.svg" alt=""><div><b>Ms. Mack's tip:</b> ${esc(F.note)}</div></div><p class="qtext" style="font-weight:700">${esc(F.intro)}</p></div>`);
@@ -1057,7 +1057,7 @@ function bankFor(a){ const tag=(q,t)=>Object.assign({},norm(q),{src:t});
   return [];
 }
 function pickItems(a){
-  const all=shuffle(bankFor(a)); const n={review:S.reviewQuestions,test:S.testQuestions,final:S.finalQuestions}[a.kind];
+  const all=shuffle(bankFor(a)); const n={review:S.reviewQuestions,test:(a.unit&&a.unit.testN)||S.testQuestions,final:S.finalQuestions}[a.kind];
   return n?all.slice(0,n):all;
 }
 /* ---- graph renderer ---- */
