@@ -21,6 +21,7 @@
    bonusQuestions     most questions in a targeted Bonus Practice Test
    sheetUrl           Google Sheet web app URL for the gradebook, synced progress and leaderboard (see README)
    classCodes         your class codes for the leaderboard
+   lessons            topics that have an interactive lesson (files in the lessons folder), always open
    ===================================================================== */
 window.SETTINGS = {
   passPercent: 70,
@@ -32,6 +33,7 @@ window.SETTINGS = {
   bonusQuestions: 15,
   sheetUrl: 'https://script.google.com/macros/s/AKfycbyi1tvs1PKdJhu14VhQCBG7hbs9wgLEe98vNhUeO14XuBiUYbgRY491TgLmVlTZVWcwkA/exec',         // Google Apps Script web app URL: turns on sign-in, the gradebook, synced progress and the leaderboard
   classCodes: ['Class 1'],
+  lessons: { macro: ['1.1','1.2','1.3','1.4','1.5','1.6','2.1','2.2','2.3','2.4','2.5','2.6','2.7','3.1','3.2','3.3','3.4','3.5','3.6','3.7','3.8','3.9','4.1','4.2','4.3','4.4','4.5','4.6','4.7','5.1','5.2','5.3','5.4','5.5','5.6','5.7','6.1','6.2','6.3','6.4','6.5','6.6'] },   // interactive lesson slideshows (lessons/macro-N-M.js)
   site: 'macro',
   allOpen: true,   // Macro: every activity is open from the start (her ask 2026-12-07)
   weeklySmack: { macro: { units: [3], from: '2026-12-09', to: '2026-12-15' } },   // Macro this week's Smackdown (her ask 2026-12-09)
@@ -54,6 +56,11 @@ window.SETTINGS = {
   --accent:#f5c542; --accent-soft:#3a3115; --accent-ink:#f5c542; --micro:#6fa8ff; --micro-soft:#1a2a44; --macro:#4fd39a; --macro-soft:#143326;
   --good:#4fd39a; --good-soft:#143326; --bad:#ff7084; --bad-soft:#3a1a21;
   --c-d:#e7edf6; --c-s:#6fa8ff; --c-mr:#ff7084; --c-mc:#4fd39a; --c-atc:#ad92ff; --c-avc:#f2b23a; --c-cs:#6fa8ff; --c-ps:#f2b23a; --c-dwl:#ff7084; --c-profit:#4fd39a; --c-loss:#ff7084; color-scheme:dark }}
+.lessonfull{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}
+.lessonfull .lbar{display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--surface);border-bottom:1.5px solid var(--line);flex-wrap:wrap}
+.lessonfull .lbar b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lessonfull iframe{flex:1;width:100%;border:0;background:var(--bg)}
+body.lessonmode{overflow:hidden}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 html{-webkit-text-size-adjust:100%}
@@ -370,6 +377,7 @@ function index(){
   ACTS=[]; BYID={};
   for(const c of DATA.courses){ for(const u of c.units){
     u.course=c.id;
+    u.topics.forEach((t,i)=>{ if(((S.lessons||{})[c.id]||[]).includes(t.id)) ACTS.push({kind:'lesson',id:`${c.id}-${t.id}-lesson`,key:`${c.id}-${t.id}`,course:c.id,unit:u,topic:t,title:`${t.id} ${t.t}: Lesson`,icon:'📖'}); });
     u.topics.forEach((t,i)=>{ const a={kind:'topic',id:`${c.id}-${t.id}`,course:c.id,unit:u,topic:t,idx:i,title:`${t.id} ${t.t}`,icon:'✏️'}; ACTS.push(a); });
     ACTS.push({kind:'review',id:`${c.id}-${u.n}-review`,course:c.id,unit:u,title:`Unit ${u.n} Review`,icon:'🧩'});
     ACTS.push({kind:'test',id:`${c.id}-${u.n}-test`,course:c.id,unit:u,title:`Unit ${u.n} Test`,icon:'🏁'});
@@ -387,7 +395,7 @@ const saveProg=()=>{ LS.setItem(PKEY,JSON.stringify(PROG)); syncSoon(); };
 const done=id=>!!(PROG[id]&&PROG[id].done);
 const unitTopics=u=>ACTS.filter(a=>a.kind==='topic'&&a.unit===u);
 function lockReason(a){
-  if(TEACHER||S.allOpen||a.kind==='redo') return null;
+  if(TEACHER||S.allOpen||a.kind==='redo'||a.kind==='lesson') return null;
   if(a.kind==='topic'){ if(S.topicsInOrder&&a.idx>0){ const prev=unitTopics(a.unit)[a.idx-1]; if(!done(prev.id)) return `Finish ${prev.title} first`; } return null; }
   if((S.openAfterOne||[]).includes(a.kind)&&a.unit){ return unitTopics(a.unit).some(t=>done(t.id))?null:`Finish any one topic practice in Unit ${a.unit.n} to unlock`; }
   if(a.kind==='review'){ const left=unitTopics(a.unit).filter(t=>!done(t.id)); return left.length?`Finish all ${unitTopics(a.unit).length} topic practices to unlock (${left.length} to go)`:null; }
@@ -401,11 +409,12 @@ const unlocked=a=>!lockReason(a);
 function record(a,pct){ const was=ACTS.filter(unlocked).map(x=>x.id); const p=PROG[a.id]||{best:0,tries:0,done:false}; p.tries++; p.best=Math.max(p.best,pct); if(pct>=S.passPercent) p.done=true; PROG[a.id]=p; saveProg();
   return ACTS.filter(x=>unlocked(x)&&!was.includes(x.id)); }
 function status(a){ const p=PROG[a.id]; const r=lockReason(a);
+  if(a.kind==='lesson') return p&&p.done?`<span class="badge done">✓ Done</span>`:p&&p.started?`<span class="badge">${p.best||0}% done</span>`:`<span class="badge">New</span>`;
   if(r) return `<span class="badge lock">🔒 Locked</span>`; if(p&&p.done) return `<span class="badge done">✓ ${p.best}%</span>`; if(p) return `<span class="badge">Best ${p.best}%</span>`; return `<span class="badge">New</span>`; }
 
 /* ================= routing ================= */
 function route(){
-  const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean); const app=$('#app'); app.innerHTML='';
+  document.body.classList.remove('lessonmode'); const parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean); const app=$('#app'); app.innerHTML='';
   if(TEACHER) app.append(h(`<div class="teacher-bar">👩‍🏫 Teacher mode: everything is unlocked on this device. Students only see what they’ve unlocked.</div>`));
   window.scrollTo(0,0);
   if(!parts.length) return home(app);
@@ -426,7 +435,7 @@ const SITE=()=>DATA.courses.length===1?DATA.courses[0].id:'micro';
 const onSite=c=>DATA.courses.some(x=>x.id===c);
 const MYUNI=()=>UNICORNS.filter(([c])=>onSite(c));
 const MYBADGES=()=>BADGES.filter(b=>!(['micro','macro'].includes(b[0])&&!onSite(b[0])));
-function courseStats(cid){ const as=ACTS.filter(a=>a.course===cid&&!['lab','boss','escape','redo'].includes(a.kind)); const d=as.filter(a=>done(a.id)).length; return {d,n:as.length,pct:Math.round(100*d/as.length)}; }
+function courseStats(cid){ const as=ACTS.filter(a=>a.course===cid&&!['lab','boss','escape','redo','lesson'].includes(a.kind)); const d=as.filter(a=>done(a.id)).length; return {d,n:as.length,pct:Math.round(100*d/as.length)}; }
 function home(app){
   { const st=student(); if(st&&SHEET()&&!TEACHER){ const b=h(`<div class="row small" style="justify-content:flex-end;gap:8px;margin-bottom:8px">✅ Signed in as <b>${esc(st.name)}</b> · ${esc(st.cls)} · scores go to Ms. Mack’s gradebook <button class="btn ghost sm" type="button">Switch student</button></div>`); b.querySelector('button').onclick=switchStudent; app.append(b); } }
   app.append(h(`<div class="tipbox"><img src="avatar.svg" alt=""><div><b>Ms. Mack's tip:</b> ${S.allOpen?`Everything is open: pick any topic practice, review, test, Power Lab, boss battle or escape room. You need ${S.passPercent}% to finish a practice.`:(S.openAfterOne||[]).length?`Start with a topic practice. Finish any one practice in a unit (${S.passPercent}% or better) to open that unit’s Test, Escape Room and Power Lab. Finish every topic to unlock the Unit Review.`:`Start with a topic practice. Finish every topic in a unit to unlock the Unit Review, then pass the review to unlock the Unit Test and bonus labs. You need ${S.passPercent}% to finish a practice.`}</div></div>`));
@@ -447,7 +456,7 @@ function home(app){
   app.append(h(`<p class="small" style="margin-top:22px">Your progress is saved in this browser on this device. If you switch devices or clear your browser, it starts over. <button class="btn ghost sm" id="reset" type="button">Reset my progress</button></p>`));
   $('#reset').onclick=()=>{ if(confirm('Erase all your progress on this device?')){ PROG={}; saveProg(); LS.removeItem(GKEY); LS.removeItem(SMKEY); location.reload(); } };
 }
-function actRow(a,big){ const r=lockReason(a); const sub=r||({topic:'Topic practice',review:'Mixed practice across the whole unit',test:'Exam-style test on the whole unit',lab:a.lab&&a.lab.d||'Bonus lab',boss:'Beat the unit boss: right answers drain its health',escape:'Four locks, weird clues, one vault',final:'Exam-style questions from every unit',redo:a.unit&&a.unit.redo?a.unit.redo.blurb:''}[a.kind]);
+function actRow(a,big){ const r=lockReason(a); const sub=r||({lesson:'Interactive lesson: learn it, then try every exercise',topic:'Topic practice',review:'Mixed practice across the whole unit',test:'Exam-style test on the whole unit',lab:a.lab&&a.lab.d||'Bonus lab',boss:'Beat the unit boss: right answers drain its health',escape:'Four locks, weird clues, one vault',final:'Exam-style questions from every unit',redo:a.unit&&a.unit.redo?a.unit.redo.blurb:''}[a.kind]);
   return `<a class="act${big?' big':''}${r?' locked':''}" ${r?'aria-disabled="true"':`href="#/do/${a.id}"`}><span class="ic">${r?'🔒':a.icon}</span><span class="nm"><b>${esc(a.title)}</b><span>${esc(sub)}</span></span>${status(a)}</a>`; }
 function coursePage(app,cid){
   const c=DATA.courses.find(x=>x.id===cid); if(!c) return home(app);
@@ -463,6 +472,7 @@ function coursePage(app,cid){
     if(String(u.n)===open) det.open=true;
     det.addEventListener('toggle',()=>{ if(det.open) SS.setItem('apecon-open-'+cid,u.n); });
     const b=det.querySelector('.body');
+    const les=ACTS.filter(a=>a.kind==='lesson'&&a.unit===u); if(les.length){ b.append(h(`<div class="sub-h">Lessons (start here, take notes in your notebook)</div>`)); les.forEach(l=>b.append(h(actRow(l)))); }
     b.append(h(`<div class="sub-h">Topic practice</div>`)); ts.forEach(t=>b.append(h(actRow(t))));
     b.append(h(`<div class="sub-h">Whole unit</div>`)); ['review','test','redo'].forEach(k=>{ if(BYID[`${cid}-${u.n}-${k}`]) b.append(h(actRow(BYID[`${cid}-${u.n}-${k}`],true))); });
     const fun=ACTS.filter(a=>(a.kind==='boss'||a.kind==='escape')&&a.unit===u); if(fun.length){ b.append(h(`<div class="sub-h">Boss battle and escape room</div>`)); fun.forEach(l=>b.append(h(actRow(l)))); }
@@ -550,7 +560,10 @@ const BADGES=[
   ['fashion','💅','Fashionista','Dress up a unicorn'],
   ['owl','🦉','Night Owl','Answer a question after 10 PM'],
   ['bird','🐦','Early Bird','Answer a question before 7 AM'],
-  ['hand','🫳','Invisible Hand','Reach the top level']
+  ['hand','🫳','Invisible Hand','Reach the top level'],
+  ['learn1','📖','Bookworm','Finish your first Learn lesson'],
+  ['learnunit','🧙','Unit Wizard','Finish every Learn lesson in a unit'],
+  ['learnall','🌟','Lesson Legend','Finish every Learn lesson in a course']
 ];
 const BY_BADGE=Object.fromEntries(BADGES.map(b=>[b[0],b]));
 function award(id){ if(G.badges[id]) return; G.badges[id]=Date.now(); saveG(); const b=BY_BADGE[id]; if(!b) return;
@@ -571,6 +584,7 @@ function noteAnswer(ok,second){
   else { G.st.streak=0; G.st.wrong++; if(G.st.wrong===3) hotTake('slump'); }
   saveG(); }
 function checkBadges(){
+  lessonBadges();
   const t=(c,n)=>done(`${c}-${n}-test`); const tests=c=>[1,2,3,4,5,6].filter(n=>t(c,n)).length;
   if(tests('micro')+tests('macro')>=1) award('unlocker'); if(tests('micro')===6) award('micro'); if(tests('macro')===6) award('macro');
   if(done('micro-final')||done('macro-final')) award('final');
@@ -617,9 +631,9 @@ const UNICORNS=[
   ['micro',1,'Opportuni-Tea',0],['micro',2,'Sir Plus',40],['micro',3,'Marginal Mabel',80],['micro',4,'Monopony',140],['micro',5,'Wage-onia',190],['micro',6,'Pigou Pegasus',250],
   ['macro',1,'Scarce-ity Sparkle',300],['macro',2,'GDPony',20],['macro',3,'Multiplier Maple',110],['macro',4,'Fed-erica',170],['macro',5,'Stagfla-Shun',220],['macro',6,'Forex Fiona',330]];
 const WARDROBE={
-  hat:[['','None',0],['🎩','Top hat',1],['👒','Sun hat',2],['🧢','Cap',2],['🤠','Cowboy hat',3],['🎉','Party hat',4],['🎓','Grad cap',5],['👑','Crown','boss1']],
+  hat:[['','None',0],['🎩','Top hat',1],['👒','Sun hat',2],['🧢','Cap',2],['🤠','Cowboy hat',3],['🎉','Party hat',4],['🎓','Grad cap',5],['🎧','Headphones','learn1'],['👑','Crown','boss1']],
   eyes:[['','None',0],['👓','Glasses',1],['🕶️','Shades',3],['🥽','Goggles',6]],
-  acc:[['','None',0],['🎀','Bow',1],['💼','Briefcase',3],['📈','Supply & demand graph','goblin'],['🪙','Gold coin',5],['🌈','Rainbow',7],['🔥','Flames','streak10']],
+  acc:[['','None',0],['🎀','Bow',1],['💼','Briefcase',3],['📈','Supply & demand graph','goblin'],['🪙','Gold coin',5],['🌈','Rainbow',7],['🔥','Flames','streak10'],['🪄','Magic wand','learnunit'],['✨','Sparkles','learnall']],
   bg:[['pasture','Pasture',0],['gsd','Supply & demand',1],['gppc','PPC',2],['sunset','Sunset',2],['gcost','Cost curves',3],['galaxy','Galaxy',4],['gmono','Monopoly',6],['rainbow','Rainbow road','hand']]
 };
 const itemOpen=req=>TEACHER||(typeof req==='number'?levelOf(G.xp).n>=req:!!G.badges[req]);
@@ -1006,6 +1020,52 @@ function navBar(a){
   n.querySelector('select').onchange=e=>location.hash='#/do/'+e.target.value;
   return n;
 }
+/* ---- interactive lessons: decrypted into a frame; the lesson reports progress with postMessage ----
+   Saved in PROG[id]: {started, done, best (% of exercises done), state (to resume)}.
+   The Sheet gets who opened the lesson and which exercises they interacted with (Lessons <class> tabs). */
+let LESSON_CTX=null;
+async function runLesson(app,a){
+  const st=h(`<div class="small" style="margin:10px 0">Opening ${esc(a.title)}… Your progress saves automatically.</div>`); app.append(st);
+  try{ window.ENC_LESSONS=window.ENC_LESSONS||{}; if(!window.ENC_LESSONS[a.key]) await loadScript(`lessons/${a.key.replace('.','-')}.js`);
+    const html=await decryptText(window.ENC_LESSONS[a.key]); const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+    const wrap=h(`<div class="lessonfull" role="dialog" aria-label="${esc(a.title)}"><div class="lbar"><a class="btn sm ghost" href="#/course/${a.course}">← Back to the Power Lab</a><b>${esc(a.title)}</b><span class="small">Progress saves automatically · take notes in your notebook</span></div></div>`);
+    const f=h(`<iframe title="${esc(a.title)}"></iframe>`); LESSON_CTX={a,frame:f,sent:null}; f.src=url; wrap.append(f); app.append(wrap); document.body.classList.add('lessonmode');
+    st.textContent='Your progress saves automatically. Take notes in your notebook as you go.'; }
+  catch(e){ app.append(h(`<div class="fb no">Couldn’t open this lesson: ${esc(e.message)}</div>`)); }
+}
+function lessonSheet(a,stats,force){ const stu=student(); if(!stu||!SHEET()||TEACHER) return;
+  const ex=(Array.isArray(stats.ex)?stats.ex:[]).slice(0,60).map(v=>v?1:0); const sig=ex.join('');
+  if(!force&&LESSON_CTX&&LESSON_CTX.sent===sig) return; if(LESSON_CTX) LESSON_CTX.sent=sig;
+  const names=(Array.isArray(stats.names)?stats.names:[]).slice(0,60).map(x=>String(x).slice(0,80));
+  sheetPost({action:'lesson',cls:stu.cls,name:stu.name,pin:stu.pin,lesson:a.key,title:a.title.replace(/: Lesson$/,''),ex,names},true).catch(()=>{}); }
+window.addEventListener('message',e=>{ const c=LESSON_CTX; if(!c||!c.frame.isConnected||e.source!==c.frame.contentWindow) return;
+  const m=e.data; if(!m||m.src!=='mack-lesson'||m.id!==c.a.key) return; const a=c.a;
+  if(m.type==='ready'){ const p=PROG[a.id]||{}; c.frame.contentWindow.postMessage({src:'mack-host',type:'init',state:p.state||null},'*');
+    if(!p.started){ p.started=Date.now(); PROG[a.id]=p; saveProg(); } lessonSheet(a,m.stats||{},true); return; }
+  if(m.type!=='progress'&&m.type!=='complete') return;
+  const s=m.stats||{}; const total=Math.max(1,Math.min(200,Number(s.total)||1)); const d=Math.max(0,Math.min(total,Number(s.done)||0));
+  const p=PROG[a.id]||{started:Date.now()}; const was=!!p.done;
+  p.state=m.state&&typeof m.state==='object'?m.state:p.state; p.best=Math.round(100*d/total); p.done=was||(d===total&&s.complete===true); PROG[a.id]=p; saveProg();
+  lessonSheet(a,s,false);
+  lessonRewards(a,p,d);
+  if(p.done&&!was){ party(); }
+});
+/* Lessons earn XP: 5 per finished exercise (counted once, capped) and 40 for finishing the lesson (once).
+   What has been paid is stored with the lesson's progress, so replaying or switching device can't pay twice. */
+const LESSON_XP={each:5,finish:40,cap:40};
+function lessonRewards(a,p,d){ if(TEACHER) return; let gain=0;
+  const paid=Math.max(0,Number(p.xpEx)||0), now=Math.min(LESSON_XP.cap,d);
+  if(now>paid){ gain+=(now-paid)*LESSON_XP.each; p.xpEx=now; }
+  if(p.done&&!p.xpDone){ gain+=LESSON_XP.finish; p.xpDone=1; }
+  if(!gain) return; PROG[a.id]=p; saveProg(); gainXP(gain);
+  toast(`<span class="tbadge">📖</span><span><b>+${gain} XP</b><br><span class="small">${p.xpDone&&gain>=LESSON_XP.finish?'Lesson finished!':'Lesson progress'}</span></span>`,'xp');
+  lessonBadges(); }
+function lessonBadges(){ const ls=ACTS.filter(x=>x.kind==='lesson'); if(!ls.some(x=>done(x.id))) return; award('learn1');
+  const groups={}; ls.forEach(x=>{ const k=x.course+'|'+x.unit.n; (groups[k]=groups[k]||[]).push(x); });
+  if(Object.values(groups).some(g=>g.length>1&&g.every(x=>done(x.id)))) award('learnunit');
+  const byC={}; ls.forEach(x=>(byC[x.course]=byC[x.course]||[]).push(x));
+  if(Object.values(byC).some(g=>g.length>=6&&g.every(x=>done(x.id)))) award('learnall'); }
+
 function activity(app,a){
   if(a.unit) SS.setItem('apecon-open-'+a.course,a.unit.n);
   app.append(navBar(a));
@@ -1013,6 +1073,7 @@ function activity(app,a){
   if(r){ app.append(h(`<div class="card stack"><h2>🔒 ${esc(a.title)}</h2><p>${esc(r)}.</p></div>`)); return; }
   const head=h(`<div class="stack"><div class="small">${a.course==='micro'?'AP Microeconomics':'AP Macroeconomics'}${a.unit?` · Unit ${a.unit.n}: ${esc(a.unit.t)}`:''}</div><h2 style="font-size:30px">${a.icon} ${esc(a.title)}</h2></div>`);
   app.append(head);
+  if(a.kind==='lesson') return runLesson(app,a);
   if(a.kind==='lab') return runLab(app,a);
   if(a.kind==='boss') return runBoss(app,a);
   if(a.kind==='escape') return runEscape(app,a);
