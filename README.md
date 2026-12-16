@@ -18,3 +18,11 @@ Progress is saved separately from the Micro site, so the two sites never mix.
 Same student and teacher passwords as the Micro site. Change them with `admin.html`.
 
 Built by Claude for Ms. Mackenzie.
+
+## Standalone Macro Unit 4 Power Lab
+
+`unit4-lab/index.html` is a stand-alone copy of the Unit 4 Power Lab. It opens on its own at
+`/unit4-lab/` with no class password and no sign-in, and it does not save to the gradebook.
+Progress is kept in the student's browser only. It is a plain (unsealed) page, so anyone with the
+link can open it and read its answers in the page source. When you change `labs/m4lab.js`, update
+this copy too.
