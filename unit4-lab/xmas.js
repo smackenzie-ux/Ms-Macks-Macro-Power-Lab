@@ -33,9 +33,15 @@
 .xm-greet b{color:#ffe7a8}
 .xm-holly{position:absolute; width:30px; height:24px; top:-10px; right:10px; pointer-events:none; z-index:1}
 .card[data-sec]{position:relative}
+.xm-pun{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:14px 0 0; max-width:720px; padding:10px 14px; border-radius:12px;
+  background:color-mix(in srgb, #2a9d6f 10%, var(--surface)); border:1.5px dashed #2a9d6f; font-size:15px}
+.xm-pun .xm-pk{font-family:var(--mono); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:#1f7a4d; font-weight:700}
+.xm-pun .xm-pt{flex:1 1 300px}
+.xm-pun button{font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; border-radius:999px; padding:5px 12px; border:1.5px solid #c8283a; background:var(--surface); color:#c8283a}
+.xm-pun button:hover{background:#c8283a; color:#fff}
 @media (max-width:520px){ .xm-lights{height:26px} .xm-lights svg{height:26px} .xm-greet{font-size:12px} }
 @media (prefers-reduced-motion: reduce){ .xm-glow{animation:none} .xm-snow{display:none} }
-@media print{ .xm-lights,.xm-snow,.xm-hat,.xm-greet,.xm-holly{display:none !important} }
+@media print{ .xm-lights,.xm-snow,.xm-hat,.xm-greet,.xm-holly,.xm-pun{display:none !important} }
 `;
   const st = document.createElement('style'); st.id = 'xmas-css'; st.textContent = css; document.head.append(st);
 
@@ -120,7 +126,39 @@
     });
   }
   const app = document.getElementById('app');
-  if (app) { holly(); new MutationObserver(holly).observe(app, {childList: true, subtree: true}); }
+
+  /* Holiday econ puns on the home page (a new one each visit, or tap "Another one") */
+  const PUNS = [
+    "What do you call a reindeer who cuts the discount rate? Rudolph the Red-Nosed <b>Easer</b>.",
+    "Rudolph keeps his savings in his favorite account: a <b>dear-mand deposit</b>.",
+    "Santa checks his list twice because it's really a <b>T-account</b>: nice kids on one side, coal on the other.",
+    "Frosty keeps all his wealth in <b>liquid assets</b>. Very liquid by March.",
+    "A gingerbread house is a great <b>store of value</b>… until someone takes a bite.",
+    "Coal in your stocking is technically <b>commodity money</b>. Terrible <b>medium of exchange</b>, though.",
+    "Jingle bells, bond prices fell, so <b>interest rates went up</b>! 🎶",
+    "When the government borrows all the reindeer, private sleighs get <b>crowded out</b>.",
+    "Santa's favorite Fed tool? <b>Open market purchases</b>. More money in the system means more toys in the stockings.",
+    "Why did the elf love the money multiplier? Every new reserve made <b>1/rr</b> times the presents.",
+    "The North Pole bank says reserves are <b>ample</b>. So is the cookie supply.",
+    "My holiday wish list: world peace, a new phone, and <b>2% inflation</b>.",
+    "The elves asked for a raise. Santa said, \"Sure, but is that a <b>real</b> raise or just a <b>nominal</b> one?\"",
+    "Why did the snowman buy bonds when interest rates were high? He knew that when rates <b>melt</b>, bond prices <b>rise</b>.",
+    "Santa's sleigh has a <b>fractional reserve</b> of carrots: he only keeps a few on board and lends the rest to the reindeer.",
+    "Ho ho hold on! When the Fed sells bonds, the money supply <b>shrinks</b> faster than the cookies on Christmas Eve."
+  ];
+  let punI = Math.floor(Math.random() * PUNS.length);
+  function punBox(){
+    if (!app || app.querySelector('.xm-pun')) return;
+    const hello = app.querySelector(':scope > p.hello');
+    if (!hello) return; /* home page only */
+    const box = document.createElement('div'); box.className = 'xm-pun';
+    box.innerHTML = '<span class="xm-pk">🎅 Holiday pun</span><span class="xm-pt" aria-live="polite"></span><button type="button">Another one 🎁</button>';
+    const txt = box.querySelector('.xm-pt');
+    const show = () => { txt.innerHTML = PUNS[punI % PUNS.length]; };
+    box.querySelector('button').onclick = () => { punI++; show(); };
+    show(); hello.after(box);
+  }
+  if (app) { holly(); punBox(); new MutationObserver(() => { holly(); punBox(); }).observe(app, {childList: true, subtree: true}); }
 
   /* Gentle snow behind everything (off for students who turn off motion) */
   if (!still) {
